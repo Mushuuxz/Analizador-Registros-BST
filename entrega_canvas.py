@@ -6,9 +6,9 @@ Estructura principal implementada desde cero, sin librerias externas.
 Cada registro se identifica de manera unica por fecha YYYYMMDDHHMMSS.
 
 Uso:
-    python main.py           -> menu interactivo
-    python main.py --demo    -> demostracion automatica
-    python main.py --test    -> pruebas unitarias
+    python entrega_canvas.py          -> menu interactivo
+    python entrega_canvas.py --demo   -> demostracion automatica
+    python entrega_canvas.py --test   -> pruebas unitarias
 """
 
 from datetime import datetime, timedelta
@@ -78,28 +78,29 @@ class ArbolBST:
         self.raiz = None
 
     def insertar(self, fecha, usuario, accion, pagina, duracion):
-        """Valida e inserta un registro. Devuelve False si la clave existe."""
+        """Valida e inserta un registro en una sola pasada O(h). Devuelve False si ya existe."""
         fecha = validar_fecha(fecha)
         usuario = validar_texto(usuario, "usuario")
         accion = validar_texto(accion, "accion")
         pagina = validar_texto(pagina, "pagina")
         duracion = validar_duracion(duracion)
 
-        if self.buscar(fecha) is not None:
-            return False
         nuevo = NodoRegistro(fecha, usuario, accion, pagina, duracion)
-        self.raiz = self._insertar(self.raiz, nuevo)
-        return True
+        self.raiz, insertado = self._insertar(self.raiz, nuevo)
+        return insertado
 
     def _insertar(self, nodo, nuevo):
-        """Insercion recursiva respetando izquierda < raiz < derecha."""
+        """Insercion recursiva en 1 paso: detecta clave duplicada sin doble recorrido."""
         if nodo is None:
-            return nuevo
+            return nuevo, True
         if nuevo.fecha < nodo.fecha:
-            nodo.izquierda = self._insertar(nodo.izquierda, nuevo)
-        else:
-            nodo.derecha = self._insertar(nodo.derecha, nuevo)
-        return nodo
+            nodo.izquierda, insertado = self._insertar(nodo.izquierda, nuevo)
+            return nodo, insertado
+        if nuevo.fecha > nodo.fecha:
+            nodo.derecha, insertado = self._insertar(nodo.derecha, nuevo)
+            return nodo, insertado
+        # nuevo.fecha == nodo.fecha: clave duplicada rechazada en la misma pasada
+        return nodo, False
 
     def buscar(self, fecha):
         """Busca un timestamp exacto siguiendo una unica rama del BST."""
@@ -240,6 +241,35 @@ class ArbolBST:
         nodo.izquierda, eliminados = self._podar_antiguos(nodo.izquierda, corte)
         return nodo, eliminados
 
+    def estructura_arbol(self):
+        """Genera lineas de texto con la visualizacion jerarquica del BST."""
+        lineas = []
+        if self.raiz is None:
+            return ["(Arbol vacio)"]
+        self._construir_estructura(self.raiz, "", True, lineas, "RAIZ")
+        return lineas
+
+    def _construir_estructura(self, nodo, prefijo, es_cola, lineas, etiqueta=""):
+        """Recorre recursivamente generando ramas legibles de bifurcacion."""
+        if nodo is None:
+            return
+        marcador = "└── " if es_cola else "├── "
+        tag = f"[{etiqueta}] " if etiqueta else ""
+        lineas.append(f"{prefijo}{marcador}{tag}{nodo.fecha} ({nodo.usuario} | {nodo.pagina})")
+        prefijo_hijos = prefijo + ("    " if es_cola else "│   ")
+
+        hijos = []
+        if nodo.izquierda is not None or nodo.derecha is not None:
+            hijos.append((nodo.izquierda, "IZQ"))
+            hijos.append((nodo.derecha, "DER"))
+        for i, (hijo, lado) in enumerate(hijos):
+            es_ultimo = (i == len(hijos) - 1)
+            if hijo is not None:
+                self._construir_estructura(hijo, prefijo_hijos, es_ultimo, lineas, lado)
+            else:
+                rama = "└── " if es_ultimo else "├── "
+                lineas.append(f"{prefijo_hijos}{rama}[{lado}] (vacio)")
+
     def contar_registros(self):
         """Cuenta todos los nodos mediante recursion."""
         return self._contar(self.raiz)
@@ -290,11 +320,27 @@ class ArbolBST:
         return (suma_izq + nodo.duracion + suma_der, cant_izq + 1 + cant_der)
 
     def usuario_mas_activo(self):
-        """Devuelve (usuario, accesos), o None si no existen registros."""
+        """Devuelve (usuario, accesos), o None si no existen registros.
+
+        En caso de empate en la cima, devuelve el primero en orden alfabetico.
+        Para obtener todos los lideres empatados use usuarios_mas_activos().
+        """
+        lideres, maximo = self.usuarios_mas_activos()
+        if not lideres:
+            return None
+        return (lideres[0], maximo)
+
+    def usuarios_mas_activos(self):
+        """Devuelve (lista_usuarios, maximo_accesos) contemplando empates en el primer lugar."""
         conteo = self.accesos_por_usuario()
         if not conteo:
-            return None
-        return sorted(conteo.items(), key=lambda item: (-item[1], item[0].casefold()))[0]
+            return ([], 0)
+        maximo = max(conteo.values())
+        lideres = sorted(
+            [nombre for nombre, cantidad in conteo.items() if cantidad == maximo],
+            key=lambda n: n.casefold(),
+        )
+        return (lideres, maximo)
 
     def paginas_mas_visitadas(self):
         """Ordena las paginas por accesos descendentes y nombre en empate."""
@@ -340,14 +386,54 @@ class ArbolBST:
             "paginas": ranking,
         }
 
+    def reporte_consolidado_usuarios(self):
+        """Genera un reporte resumido de la actividad de TODOS los usuarios."""
+        resumen = {}
+        self._consolidar_usuarios(self.raiz, resumen)
+        resultado = []
+        for datos in resumen.values():
+            total = datos["total"]
+            duracion = datos["duracion_total"]
+            paginas_ordenadas = sorted(
+                datos["paginas"].items(), key=lambda item: (-item[1], item[0].casefold())
+            )
+            resultado.append({
+                "usuario": datos["nombre"],
+                "total": total,
+                "duracion_total": duracion,
+                "duracion_promedio": duracion / total if total else 0.0,
+                "pagina_favorita": paginas_ordenadas[0][0] if paginas_ordenadas else "Sin datos",
+            })
+        return sorted(resultado, key=lambda item: (-item["total"], item["usuario"].casefold()))
+
+    def _consolidar_usuarios(self, nodo, resumen):
+        """Recorre recursivamente el arbol acumulando metricas por usuario."""
+        if nodo is None:
+            return
+        self._consolidar_usuarios(nodo.izquierda, resumen)
+        clave = nodo.usuario.casefold()
+        if clave not in resumen:
+            resumen[clave] = {
+                "nombre": nodo.usuario,
+                "total": 0,
+                "duracion_total": 0,
+                "paginas": {},
+            }
+        resumen[clave]["total"] += 1
+        resumen[clave]["duracion_total"] += nodo.duracion
+        resumen[clave]["paginas"][nodo.pagina] = resumen[clave]["paginas"].get(nodo.pagina, 0) + 1
+        self._consolidar_usuarios(nodo.derecha, resumen)
+
     def estadisticas_generales(self):
         """Consolida estadisticas sobre los registros existentes."""
+        lideres, max_accesos = self.usuarios_mas_activos()
         return {
             "total": self.contar_registros(),
             "accesos_por_usuario": self.accesos_por_usuario(),
             "accesos_por_pagina": self.accesos_por_pagina(),
             "duracion_promedio": self.duracion_promedio(),
             "usuario_mas_activo": self.usuario_mas_activo(),
+            "usuarios_mas_activos": (lideres, max_accesos),
         }
 
 
@@ -400,13 +486,19 @@ def imprimir_registros(registros):
 
 
 def imprimir_estadisticas(arbol):
-    """Imprime estadisticas recursivas y usuario lider."""
+    """Imprime estadisticas recursivas y usuario(s) lider(es), indicando empates."""
     datos = arbol.estadisticas_generales()
     print("\n===== ESTADISTICAS GENERALES =====")
     print(f"Total de registros: {datos['total']}")
     print(f"Duracion promedio: {datos['duracion_promedio']:.2f} segundos")
-    lider = datos["usuario_mas_activo"]
-    print("Usuario mas activo: " + (f"{lider[0]} ({lider[1]} accesos)" if lider else "Sin datos"))
+    lideres, maximo = datos["usuarios_mas_activos"]
+    if not lideres:
+        print("Usuario mas activo: Sin datos")
+    elif len(lideres) == 1:
+        print(f"Usuario mas activo: {lideres[0]} ({maximo} accesos)")
+    else:
+        nombres = ", ".join(lideres)
+        print(f"Usuario(s) mas activo(s) [Empate]: {nombres} ({maximo} accesos cada uno)")
     print("\nAccesos por usuario:")
     ranking_usuarios = sorted(
         datos["accesos_por_usuario"].items(),
@@ -461,6 +553,33 @@ def imprimir_horarios_pico(arbol):
         print(f"Hora(s) pico: {lideres} ({maximo} accesos)")
 
 
+def imprimir_reporte_consolidado_usuarios(arbol):
+    """Imprime tabla comparativa con la actividad de todos los usuarios."""
+    filas = arbol.reporte_consolidado_usuarios()
+    print("\n===== REPORTE CONSOLIDADO DE ACTIVIDAD POR USUARIO =====")
+    if not filas:
+        print("Sin datos.")
+        return
+    encabezado = f"{'Usuario':<15} | {'Accesos':<8} | {'Duracion Total':<15} | {'Promedio':<10} | {'Pagina Favorita'}"
+    print(encabezado)
+    print("-" * len(encabezado))
+    for fila in filas:
+        print(
+            f"{fila['usuario']:<15} | "
+            f"{fila['total']:<8} | "
+            f"{fila['duracion_total']:<12} s | "
+            f"{fila['duracion_promedio']:>6.2f} s   | "
+            f"{fila['pagina_favorita']}"
+        )
+
+
+def imprimir_estructura_arbol(arbol):
+    """Muestra la representacion jerarquica del arbol BST en la terminal."""
+    print("\n===== ESTRUCTURA JERARQUICA DEL ARBOL (BST) =====")
+    for linea in arbol.estructura_arbol():
+        print(linea)
+
+
 def pedir_fecha(mensaje):
     """Solicita una fecha valida; repite la entrada si hay error."""
     while True:
@@ -507,6 +626,8 @@ def mostrar_menu():
     print("11. Reporte de paginas mas visitadas")
     print("12. Reporte de horarios pico")
     print("13. Cargar 15 registros de ejemplo")
+    print("14. Reporte consolidado de todos los usuarios")
+    print("15. Visualizar estructura jerarquica del arbol (BST)")
     print(" 0. Salir")
     print("=" * 55)
 
@@ -569,6 +690,10 @@ def menu_interactivo():
             elif opcion == "13":
                 cantidad = cargar_ejemplos(arbol)
                 print(f"Datos de ejemplo agregados: {cantidad}")
+            elif opcion == "14":
+                imprimir_reporte_consolidado_usuarios(arbol)
+            elif opcion == "15":
+                imprimir_estructura_arbol(arbol)
             else:
                 print("Opcion no valida. Intente de nuevo.")
         except ValueError as error:
@@ -592,8 +717,10 @@ def demostracion():
     imprimir_registros(arbol.buscar_pagina("Productos"))
     imprimir_estadisticas(arbol)
     imprimir_reporte_usuario(arbol, "Ana")
+    imprimir_reporte_consolidado_usuarios(arbol)
     imprimir_ranking_paginas(arbol)
     imprimir_horarios_pico(arbol)
+    imprimir_estructura_arbol(arbol)
     print("\n--- ELIMINACION DE ANTIGUOS ---")
     print(f"Eliminados: {arbol.eliminar_antiguos(20261116120000, 3)}")
     print(f"Registros restantes: {arbol.contar_registros()}")
@@ -722,6 +849,7 @@ class PruebasBST(unittest.TestCase):
 
     def test_26_usuario_mas_activo(self):
         self.assertEqual(self.arbol.usuario_mas_activo(), ("Michael", 2))
+        self.assertEqual(self.arbol.usuarios_mas_activos(), (["Michael"], 2))
 
     def test_27_paginas_mas_visitadas(self):
         self.assertEqual(self.arbol.paginas_mas_visitadas()[0], ("Productos", 2))
@@ -782,5 +910,5 @@ if __name__ == "__main__":
         resultado = unittest.TextTestRunner(verbosity=2).run(conjunto)
         sys.exit(0 if resultado.wasSuccessful() else 1)
     else:
-        print("Uso: python main.py [--demo | --test]")
+        print("Uso: python entrega_canvas.py [--demo | --test]")
         sys.exit(2)

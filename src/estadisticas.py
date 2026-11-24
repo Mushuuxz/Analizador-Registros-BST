@@ -53,18 +53,36 @@ class EstadisticasBST:
         return (suma_izq + nodo.duracion + suma_der, cant_izq + 1 + cant_der)
 
     def usuario_mas_activo(self):
-        """Devuelve (usuario, accesos), o None si no existen registros."""
+        """Devuelve (usuario, accesos), o None si no existen registros.
+
+        En caso de empate en la cima, devuelve el primero en orden alfabetico.
+        Para obtener todos los lideres empatados use usuarios_mas_activos().
+        """
+        lideres, maximo = self.usuarios_mas_activos()
+        if not lideres:
+            return None
+        return (lideres[0], maximo)
+
+    def usuarios_mas_activos(self):
+        """Devuelve (lista_usuarios, maximo_accesos) contemplando empates en el primer lugar."""
         conteo = self.accesos_por_usuario()
         if not conteo:
-            return None
-        return sorted(conteo.items(), key=lambda item: (-item[1], item[0].casefold()))[0]
+            return ([], 0)
+        maximo = max(conteo.values())
+        lideres = sorted(
+            [nombre for nombre, cantidad in conteo.items() if cantidad == maximo],
+            key=lambda n: n.casefold(),
+        )
+        return (lideres, maximo)
 
     def estadisticas_generales(self):
         """Consolida estadisticas sobre los registros existentes."""
+        lideres, max_accesos = self.usuarios_mas_activos()
         return {
             "total": self.contar_registros(),
             "accesos_por_usuario": self.accesos_por_usuario(),
             "accesos_por_pagina": self.accesos_por_pagina(),
             "duracion_promedio": self.duracion_promedio(),
             "usuario_mas_activo": self.usuario_mas_activo(),
+            "usuarios_mas_activos": (lideres, max_accesos),
         }

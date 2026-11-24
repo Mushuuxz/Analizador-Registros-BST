@@ -15,28 +15,29 @@ class ArbolBST(EstadisticasBST, ReportesBST):
         self.raiz = None
 
     def insertar(self, fecha, usuario, accion, pagina, duracion):
-        """Valida e inserta un registro. Devuelve False si la clave existe."""
+        """Valida e inserta un registro en una sola pasada O(h). Devuelve False si ya existe."""
         fecha = validar_fecha(fecha)
         usuario = validar_texto(usuario, "usuario")
         accion = validar_texto(accion, "accion")
         pagina = validar_texto(pagina, "pagina")
         duracion = validar_duracion(duracion)
 
-        if self.buscar(fecha) is not None:
-            return False
         nuevo = NodoRegistro(fecha, usuario, accion, pagina, duracion)
-        self.raiz = self._insertar(self.raiz, nuevo)
-        return True
+        self.raiz, insertado = self._insertar(self.raiz, nuevo)
+        return insertado
 
     def _insertar(self, nodo, nuevo):
-        """Insercion recursiva respetando izquierda < raiz < derecha."""
+        """Insercion recursiva en 1 paso: detecta clave duplicada sin doble recorrido."""
         if nodo is None:
-            return nuevo
+            return nuevo, True
         if nuevo.fecha < nodo.fecha:
-            nodo.izquierda = self._insertar(nodo.izquierda, nuevo)
-        else:
-            nodo.derecha = self._insertar(nodo.derecha, nuevo)
-        return nodo
+            nodo.izquierda, insertado = self._insertar(nodo.izquierda, nuevo)
+            return nodo, insertado
+        if nuevo.fecha > nodo.fecha:
+            nodo.derecha, insertado = self._insertar(nodo.derecha, nuevo)
+            return nodo, insertado
+        # nuevo.fecha == nodo.fecha: clave duplicada rechazada en la misma pasada
+        return nodo, False
 
     def buscar(self, fecha):
         """Busca un timestamp exacto siguiendo una unica rama del BST."""
@@ -176,3 +177,32 @@ class ArbolBST(EstadisticasBST, ReportesBST):
         # Si la raiz es reciente, la derecha tambien lo es.
         nodo.izquierda, eliminados = self._podar_antiguos(nodo.izquierda, corte)
         return nodo, eliminados
+
+    def estructura_arbol(self):
+        """Genera lineas de texto con la visualizacion jerarquica del BST."""
+        lineas = []
+        if self.raiz is None:
+            return ["(Arbol vacio)"]
+        self._construir_estructura(self.raiz, "", True, lineas, "RAIZ")
+        return lineas
+
+    def _construir_estructura(self, nodo, prefijo, es_cola, lineas, etiqueta=""):
+        """Recorre recursivamente generando ramas legibles de bifurcacion."""
+        if nodo is None:
+            return
+        marcador = "└── " if es_cola else "├── "
+        tag = f"[{etiqueta}] " if etiqueta else ""
+        lineas.append(f"{prefijo}{marcador}{tag}{nodo.fecha} ({nodo.usuario} | {nodo.pagina})")
+        prefijo_hijos = prefijo + ("    " if es_cola else "│   ")
+
+        hijos = []
+        if nodo.izquierda is not None or nodo.derecha is not None:
+            hijos.append((nodo.izquierda, "IZQ"))
+            hijos.append((nodo.derecha, "DER"))
+        for i, (hijo, lado) in enumerate(hijos):
+            es_ultimo = (i == len(hijos) - 1)
+            if hijo is not None:
+                self._construir_estructura(hijo, prefijo_hijos, es_ultimo, lineas, lado)
+            else:
+                rama = "└── " if es_ultimo else "├── "
+                lineas.append(f"{prefijo_hijos}{rama}[{lado}] (vacio)")

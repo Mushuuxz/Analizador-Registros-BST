@@ -41,6 +41,6 @@ test_40_invariantes_con_borrado_en_orden_aleatorio (test_integracion.PruebasInte
 Comprueba que cada eliminacion conserva el orden del BST. ... ok
 
 ----------------------------------------------------------------------
-Ran 40 tests in 4.233s
+Ran 40 tests in 0.936s
 
 OK

@@ -6,6 +6,7 @@ from .validaciones import validar_fecha
 from .vistas import (
     imprimir_registros, imprimir_estadisticas, imprimir_reporte_usuario,
     imprimir_ranking_paginas, imprimir_horarios_pico,
+    imprimir_reporte_consolidado_usuarios, imprimir_estructura_arbol,
 )
 
 def pedir_fecha(mensaje):
@@ -54,6 +55,8 @@ def mostrar_menu():
     print("11. Reporte de paginas mas visitadas")
     print("12. Reporte de horarios pico")
     print("13. Cargar 15 registros de ejemplo")
+    print("14. Reporte consolidado de todos los usuarios")
+    print("15. Visualizar estructura jerarquica del arbol (BST)")
     print(" 0. Salir")
     print("=" * 55)
 
@@ -116,6 +119,10 @@ def menu_interactivo():
             elif opcion == "13":
                 cantidad = cargar_ejemplos(arbol)
                 print(f"Datos de ejemplo agregados: {cantidad}")
+            elif opcion == "14":
+                imprimir_reporte_consolidado_usuarios(arbol)
+            elif opcion == "15":
+                imprimir_estructura_arbol(arbol)
             else:
                 print("Opcion no valida. Intente de nuevo.")
         except ValueError as error:
@@ -139,8 +146,10 @@ def demostracion():
     imprimir_registros(arbol.buscar_pagina("Productos"))
     imprimir_estadisticas(arbol)
     imprimir_reporte_usuario(arbol, "Ana")
+    imprimir_reporte_consolidado_usuarios(arbol)
     imprimir_ranking_paginas(arbol)
     imprimir_horarios_pico(arbol)
+    imprimir_estructura_arbol(arbol)
     print("\n--- ELIMINACION DE ANTIGUOS ---")
     print(f"Eliminados: {arbol.eliminar_antiguos(20261116120000, 3)}")
     print(f"Registros restantes: {arbol.contar_registros()}")

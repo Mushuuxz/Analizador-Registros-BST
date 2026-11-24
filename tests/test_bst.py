@@ -122,6 +122,7 @@ class PruebasBST(unittest.TestCase):
 
     def test_26_usuario_mas_activo(self):
         self.assertEqual(self.arbol.usuario_mas_activo(), ("Michael", 2))
+        self.assertEqual(self.arbol.usuarios_mas_activos(), (["Michael"], 2))
 
     def test_27_paginas_mas_visitadas(self):
         self.assertEqual(self.arbol.paginas_mas_visitadas()[0], ("Productos", 2))
