@@ -8,6 +8,7 @@
 ## 1. Integrantes
 
 - **Michael Aldair Ataucusi Poma**
+- **Nolasco Irazabal Jair Rodrigo**
 
 > **Importante sobre la entrega:** la consigna indica **un solo archivo `.py` ejecutable** para Canvas. Por eso este proyecto tiene **dos formas de ejecución**: una organizada por archivos para trabajar y explicar el código en Visual Studio Code, y `entrega_canvas.py` que ejecuta **todo de manera independiente**, con las clases, menú y bloque de pruebas en un solo archivo. No necesitas instalar nada más ni copiar carpetas para ejecutar `entrega_canvas.py`. En GitHub puedes mantener las dos versiones.
 
